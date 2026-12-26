@@ -83,6 +83,25 @@ class PolicyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing service"):
             p.companions(self.docs)
 
+    def test_backup_monitors(self):
+        p.companions(self.docs)
+        for key in ("token", "heartbeat"):
+            endpoint = self.docs["gatus/backups.yaml"]["external-endpoints"][0]
+            old = endpoint.pop(key)
+            with self.assertRaisesRegex(ValueError, "backup heartbeats"):
+                p.companions(self.docs)
+            endpoint[key] = old
+
+    def test_unrelated_empty_default(self):
+        with self.assertRaisesRegex(ValueError, "empty default"):
+            p.inputs({"a": "${OTHER:-}"}, "OTHER=value")
+
+    def test_backup_token_default(self):
+        service = self.docs["gatus/compose.yaml"]["services"]["gatus"]
+        service["environment"]["BACKUP_TOKEN"] = "${BACKUP_TOKEN:-guessable}"
+        with self.assertRaisesRegex(ValueError, "default to empty"):
+            p.service("gatus", "gatus", service)
+
     def test_missing_monitor(self):
         self.docs["gatus/config.yaml"]["endpoints"].pop()
         with self.assertRaisesRegex(ValueError, "missing core"):

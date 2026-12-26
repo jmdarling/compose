@@ -11,7 +11,7 @@ SERVICE_KEYS = (
 )
 HEALTH_KEYS = "test interval timeout retries start_period start_interval"
 SECRET = re.compile(r"(PASSWORD|PASSWD|TOKEN|SECRET|API_KEY|PRIVATE_KEY)$", re.I)
-VARIABLE = re.compile(r"\$\{([A-Z][A-Z0-9_]*)(?::[?-][^}]+)?\}")
+VARIABLE = re.compile(r"\$\{([A-Z][A-Z0-9_]*)(?::[?-][^}]+|:-)?\}")
 
 
 def require(ok, message):
@@ -51,6 +51,8 @@ def inputs(doc, fixture):
     refs = set()
     for s in strings(doc):
         for match in VARIABLE.finditer(s):
+            if match[0].endswith(":-}"):
+                require(match[1] == "BACKUP_TOKEN", "empty default only allowed for optional backup token")
             refs.add(match[1])
             require(":" in match[0], f"use a required input or default for {match[1]}")
         require(not re.search(r"\$[A-Za-z_{]", VARIABLE.sub("", s.replace("$$", ""))),
@@ -74,7 +76,11 @@ def service(project, name, s):
     require(list(env) == sorted(env), "sort environment names")
     for k, v in env.items():
         require(isinstance(v, str), f"set {k} to an explicit string")
-        if SECRET.search(k):
+        # Gatus loads only config.yaml by default. In directory mode an empty
+        # token makes Gatus reject the external endpoints at startup.
+        if project == name == "gatus" and k == "BACKUP_TOKEN":
+            require(v == "${BACKUP_TOKEN:-}", "external backup token must default to empty")
+        elif SECRET.search(k):
             require(re.fullmatch(r"\$\{[A-Z][A-Z0-9_]*:\?[^}]+\}", v), f"require {k} externally")
     # This exact scratch image has no probe binary. The route check is mandatory below.
     if (project, name, image) == ("gatus", "gatus", "ghcr.io/twin/gatus:v5.38.0"):
@@ -125,7 +131,7 @@ def resources(project, model, files, ports):
 
 def companions(docs):
     # Companion files are expanded by the applications, after Compose.
-    for app, filename in (("gatus", "config.yaml"), ("traefik", "routes.yaml")):
+    for app, filename in (("gatus", "backups.yaml"), ("gatus", "config.yaml"), ("traefik", "routes.yaml")):
         service_config = docs[f"{app}/compose.yaml"]["services"][app]
         require(any(v.startswith(f"./{filename}:") and v.endswith(":ro")
                     for v in service_config["volumes"]), f"{app}: missing companion mount")
@@ -166,6 +172,12 @@ def companions(docs):
         name = docs[f"{app}/compose.yaml"]["networks"]["default"]["name"]
         shared = docs["traefik/compose.yaml"]["networks"][app]
         require(shared.get("external") and shared["name"] == name, f"{app}: inconsistent network")
+    require(docs["gatus/compose.yaml"]["services"]["gatus"]["environment"].get("GATUS_CONFIG_PATH")
+            == "${GATUS_CONFIG_PATH:-/config/config.yaml}", "backup monitors must be opt-in")
+    require(docs["gatus/backups.yaml"] == {"external-endpoints": [
+        {"name": name, "group": "Backups", "token": "${BACKUP_TOKEN}", "heartbeat": {"interval": "15m"}}
+        for name in ("Local", "NAS")
+    ]}, "require both authenticated backup heartbeats")
     config = docs["gatus/config.yaml"]
     order(config, "ui storage alerting endpoints")
     seen = set()

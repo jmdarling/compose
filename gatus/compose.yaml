@@ -8,7 +8,9 @@ services:
     cap_drop: [ALL]
     environment:
       APP_GROUP: ${APP_GROUP:-Services}
+      BACKUP_TOKEN: "${BACKUP_TOKEN:-}"
       BASE_DOMAIN: ${BASE_DOMAIN:?Set the private DNS suffix}
+      GATUS_CONFIG_PATH: ${GATUS_CONFIG_PATH:-/config/config.yaml}
       MEDIA_GROUP: ${MEDIA_GROUP:-Media}
       MEDIA_URL: ${MEDIA_URL:?Set the Jellyfin HTTPS origin}
     # Probe the reverse proxy through its LAN address, preserving TLS hostnames.
@@ -18,6 +20,7 @@ services:
     ports:
       - "127.0.0.1:8088:8080"
     volumes:
+      - ./backups.yaml:/config/backups.yaml:ro
       - ./config.yaml:/config/config.yaml:ro
       - data:/data
 networks:
