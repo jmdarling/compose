@@ -13,7 +13,8 @@ state. Keep the management plane independently recoverable.
    Put companion files beside it and document their purpose. Use relative,
    read-only binds for configuration. Use stable named volumes for data.
    Never change a live project, network, or volume identity accidentally.
-3. Run `.venv/bin/python scripts/validate.py` as described in the README.
+3. Use Python 3.12 from `.python-version` for validation. Run
+   `.venv/bin/python scripts/validate.py` as described in the README.
    Review `git diff --check` and inspect the staged paths for secrets.
    Add a passing example and a failing regression case for new rules.
 4. Review the rendered model with safe examples before suggesting rollout.

@@ -86,10 +86,12 @@ errors. Stop Traefik before taking down shared application networks.
 
 ## Validate and update
 
-Use Python 3.9+ with Git and Docker Compose. Run the same command as CI.
+Use Python 3.12 with Git and Docker Compose. CI reads `.python-version`.
+Recreate older virtual environments with the 3.12 interpreter before updating
+dependencies. Run the same validator as CI.
 
 ```sh
-python3 -m venv .venv
+python3.12 -m venv .venv
 .venv/bin/python -m pip install --only-binary=:all: -r requirements.txt
 .venv/bin/python scripts/validate.py
 ```
