@@ -1,0 +1,23 @@
+services:
+  gatus:
+    image: ghcr.io/twin/gatus:v5.38.0
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    # Use the Ethernet listener to avoid the Mac's Tailscale self-connection.
+    extra_hosts:
+      - "arcane.geofront.nervhq.io=${LAN_IP:?Set LAN_IP in the project .env}"
+      - "seerr.geofront.nervhq.io=${LAN_IP:?Set LAN_IP in the project .env}"
+    ports:
+      - "127.0.0.1:8088:8080"
+    volumes:
+      - ./config.yaml:/config/config.yaml:ro
+      - data:/data
+volumes:
+  data:
+    name: geofront-gatus-data
+networks:
+  default:
+    name: geofront-gatus

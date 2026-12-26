@@ -4,6 +4,9 @@ services:
     restart: unless-stopped
     command:
       - --entrypoints.private.address=:8443
+      - --entrypoints.health.address=:8082
+      - --ping.entrypoint=health
+      - --ping=true
       - --providers.file.filename=/etc/traefik/routes.yaml
       - --certificatesresolvers.dns.acme.email=${ACME_EMAIL:?Set ACME_EMAIL}
       - --certificatesresolvers.dns.acme.storage=/acme/acme.json
@@ -17,11 +20,14 @@ services:
     volumes:
       - ./routes.yaml:/etc/traefik/routes.yaml:ro
       - acme:/acme
-    networks: [seerr, arcane]
+    networks: [seerr, arcane, gatus]
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
 networks:
+  gatus:
+    external: true
+    name: geofront-gatus
   arcane:
     external: true
     name: arcane_default

@@ -43,7 +43,7 @@ volume private and preserve it across redeployments.
    Copy .env.example there as .env with mode 600. Set LAN_IP to the Ethernet
    address, ACME_EMAIL to the certificate contact, and CF_DNS_API_TOKEN to
    a Cloudflare token scoped to nervhq.io with Zone Read and DNS Edit.
-4. Start Arcane and Seerr first, then run `docker compose up -d` in ~/container/traefik.
+4. Start Arcane, Seerr and Gatus first, then run `docker compose up -d` in ~/container/traefik.
    OrbStack publishes Ethernet 443 and loopback 10443. After checking
    `tailscale serve status` for existing port use, configure raw TCP once
    on the Mac with `tailscale serve --bg --tcp=443 tcp://127.0.0.1:10443`.
@@ -53,7 +53,7 @@ volume private and preserve it across redeployments.
    remote Tailscale client. A self-connection from GEOFRONT to its own
    Tailscale IPv4 can hit OrbStack's local listener and reset. Check from a
    separate peer. Confirm cellular without Tailscale cannot connect.
-   Stop Traefik before removing either application's network.
+   Stop Traefik before removing any application network.
 
 Review Renovate changes before deploying. Run the same Compose validation
 as .github/workflows/validate.yml. Fixture values are for validation only.
@@ -67,6 +67,7 @@ and automatic redeployment off. Arcane itself stays independently managed.
 | Project | Compose path | Sync files |
 | --- | --- | --- |
 | seerr | seerr/compose.yaml | No |
+| gatus | gatus/compose.yaml | Yes, including config.yaml |
 | traefik | traefik/compose.yaml | Yes, including routes.yaml |
 
 Keep Traefik's real .env local and preserve a private copy before syncing.
@@ -76,3 +77,21 @@ changed project, verify the commit and environment, then deploy it. Recreate
 Traefik if the mounted routes file was replaced. Verify both HTTPS routes.
 To roll back, revert the change in Git and repeat the sync and deployment.
 Database upgrades may also require restoring a compatible volume backup.
+
+## Monitoring
+
+Copy gatus/compose.yaml and config.yaml into ~/container/gatus. Set LAN_IP in
+its local .env to the same Ethernet address used by Traefik. Start Gatus
+before Traefik so the geofront-gatus network exists. On an existing server,
+redeploy Traefik to join that network and enable its internal ping endpoint.
+
+Open https://status.geofront.nervhq.io or http://127.0.0.1:8088 on the host
+if the proxy is down. Anyone with network access to the dashboard can read
+the checks. No outbound notifications are configured. Every minute Gatus
+checks Traefik ping, Arcane health, Seerr storage and Jellyfin health. HTTPS
+checks also fail within seven days of certificate expiry. The GEOFRONT HTTPS
+checks use the Ethernet IP with the correct hostnames for TLS, so they do
+not test client DNS or Tailscale. A host outage also stops this dashboard.
+
+SQLite history lives in geofront-gatus-data. After changing checks, sync
+the full project and recreate Gatus to pick up a replaced config file.

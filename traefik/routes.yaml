@@ -1,5 +1,13 @@
 http:
   routers:
+    gatus:
+      entryPoints: [private]
+      rule: Host(`status.geofront.nervhq.io`)
+      service: gatus
+      tls:
+        certResolver: dns
+        domains:
+          - main: "*.geofront.nervhq.io"
     arcane:
       entryPoints: [private]
       rule: Host(`arcane.geofront.nervhq.io`)
@@ -17,6 +25,10 @@ http:
         domains:
           - main: "*.geofront.nervhq.io"
   services:
+    gatus:
+      loadBalancer:
+        servers:
+          - url: http://gatus:8080
     arcane:
       loadBalancer:
         servers:
