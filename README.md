@@ -113,3 +113,11 @@ volumes outside the checkout. Stop SQLite writers when copying their data.
 Test restores on isolated volumes. To roll back, revert the Git change
 and redeploy with the matching inputs. Database migrations may require
 restoring a compatible backup. Never remove volumes during routine updates.
+
+### Dependency updates
+
+Renovate groups available updates to pathspec, PyYAML and yamllint in
+`requirements.txt` into one **Compose validation dependencies** pull request,
+including major upgrades. Review version compatibility with Python 3.12
+and the CI result before merging. Automerge is disabled. Refresh the local
+validation environment with the pip command above after pulling changes.

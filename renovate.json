@@ -1,5 +1,17 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
-  "automerge": false
+  "automerge": false,
+  "packageRules": [
+    {
+      "description": "Review the Compose validator and its Python dependencies together",
+      "matchManagers": ["pip_requirements"],
+      "matchFileNames": ["requirements.txt"],
+      "matchPackageNames": ["pathspec", "pyyaml", "yamllint"],
+      "groupName": "Compose validation dependencies",
+      "groupSlug": "compose-validation",
+      "separateMajorMinor": false,
+      "separateMinorPatch": false
+    }
+  ]
 }
