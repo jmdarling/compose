@@ -49,6 +49,7 @@ example values and keep shared settings identical across projects.
 | `SEERR_NETWORK`, `GATUS_NETWORK` | Distinct network names each application creates and Traefik joins |
 | `SEERR_VOLUME`, `GATUS_VOLUME` | Stable, distinct named volumes for settings and history |
 | `MEDIA_URL` | Jellyfin HTTPS origin without a trailing slash |
+| `APP_GROUP`, `MEDIA_GROUP` | Monitor groups. Preserve existing labels to retain the same history keys. |
 | `TZ` | IANA timezone for Seerr, defaulting to UTC |
 | `ACME_EMAIL` | Certificate contact address |
 | `CF_DNS_API_TOKEN` | Cloudflare token limited to DNS Edit and Zone Read on the relevant zone |
