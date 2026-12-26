@@ -2,33 +2,38 @@ http:
   routers:
     gatus:
       entryPoints: [private]
-      rule: Host(`status.geofront.nervhq.io`)
+      rule: Host(`status.{{ env "BASE_DOMAIN" }}`)
       service: gatus
       tls:
         certResolver: dns
         domains:
-          - main: "*.geofront.nervhq.io"
+          - main: '*.{{ env "BASE_DOMAIN" }}'
     arcane:
       entryPoints: [private]
-      rule: Host(`arcane.geofront.nervhq.io`)
+      rule: Host(`arcane.{{ env "BASE_DOMAIN" }}`)
       service: arcane
       tls:
         certResolver: dns
         domains:
-          - main: "*.geofront.nervhq.io"
+          - main: '*.{{ env "BASE_DOMAIN" }}'
     seerr:
       entryPoints: [private]
-      rule: Host(`seerr.geofront.nervhq.io`)
+      rule: Host(`seerr.{{ env "BASE_DOMAIN" }}`)
       service: seerr
       tls:
         certResolver: dns
         domains:
-          - main: "*.geofront.nervhq.io"
+          - main: '*.{{ env "BASE_DOMAIN" }}'
   services:
     gatus:
       loadBalancer:
         servers:
           - url: http://gatus:8080
+        # Gatus has no shell or HTTP probe executable in its runtime image.
+        healthCheck:
+          path: /health
+          interval: 30s
+          timeout: 5s
     arcane:
       loadBalancer:
         servers:

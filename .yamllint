@@ -1,0 +1,16 @@
+extends: default
+rules:
+  document-start: disable
+  indentation:
+    spaces: 2
+    indent-sequences: true
+  line-length:
+    max: 120
+    allow-non-breakable-words: false
+  comments:
+    min-spaces-from-content: 1
+  truthy:
+    check-keys: false
+  anchors:
+    forbid-duplicated-anchors: true
+    forbid-unused-anchors: true

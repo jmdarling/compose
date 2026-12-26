@@ -2,6 +2,9 @@ services:
   traefik:
     image: traefik:v3.8.3
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
     command:
       - --entrypoints.private.address=:8443
       - --entrypoints.health.address=:8082
@@ -13,26 +16,36 @@ services:
       - --certificatesresolvers.dns.acme.dnschallenge.provider=cloudflare
       - --certificatesresolvers.dns.acme.dnschallenge.resolvers=1.1.1.1:53,1.0.0.1:53
     environment:
+      BASE_DOMAIN: ${BASE_DOMAIN:?Set the private DNS suffix}
       CF_DNS_API_TOKEN: ${CF_DNS_API_TOKEN:?Set a scoped Cloudflare DNS token}
+    networks: [arcane, gatus, seerr]
     ports:
       - "${LAN_IP:?Set the reserved LAN IPv4 address}:443:8443"
       - "127.0.0.1:10443:8443"
     volumes:
       - ./routes.yaml:/etc/traefik/routes.yaml:ro
       - acme:/acme
-    networks: [seerr, arcane, gatus]
-    security_opt:
-      - no-new-privileges:true
-    cap_drop: [ALL]
+    healthcheck:
+      test:
+        - CMD
+        - traefik
+        - healthcheck
+        - --ping
+        - --entrypoints.health.address=:8082
+        - --ping.entrypoint=health
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
 networks:
-  gatus:
-    external: true
-    name: geofront-gatus
   arcane:
     external: true
-    name: arcane_default
+    name: ${ARCANE_NETWORK:?Set the Arcane network name}
+  gatus:
+    external: true
+    name: ${GATUS_NETWORK:?Set the shared network name}
   seerr:
     external: true
-    name: geofront-seerr
+    name: ${SEERR_NETWORK:?Set the shared network name}
 volumes:
   acme:

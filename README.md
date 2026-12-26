@@ -1,97 +1,112 @@
-# GEOFRONT
+# Compose applications
 
-GEOFRONT runs Seerr on OrbStack. MAGI hosts Jellyfin for now and stores media.
-Seerr talks to Jellyfin over HTTPS and needs no NAS mount. Arcane is managed
-separately at ~/container/arcane so it can recover the other projects.
+Run a media request service, a monitoring dashboard and a private HTTPS
+proxy as separate [Docker Compose](https://docs.docker.com/compose/) projects.
+Each directory contains its Compose file, any companion configuration and
+a non-secret example environment. No particular host OS or Git service is required.
 
-## First launch
+| Project | Purpose | Private hostname | Local fallback |
+| --- | --- | --- | --- |
+| [Seerr](seerr/) | Media requests | `seerr.<BASE_DOMAIN>` | http://127.0.0.1:5055 |
+| [Gatus](gatus/) | Service health and certificate checks | `status.<BASE_DOMAIN>` | http://127.0.0.1:8088 |
+| [Traefik](traefik/) | HTTPS routing and certificate renewal | All routes | TLS on 127.0.0.1 port 10443 |
 
-Copy seerr/compose.yaml to ~/container/seerr/compose.yaml and run
-`docker compose up -d --wait` from ~/container/seerr. Use this one working
-copy in Arcane. Don't deploy another copy against the same SQLite volume.
-Link the existing projects as described below once the services are running.
+## Before deploying
 
-Open http://localhost:5055 on GEOFRONT. Select Jellyfin, enable SSL, set
-the hostname to jellyfin.magi.nervhq.io and port to 443, and leave the base
-path empty. Use the intended administrator account for initial setup.
-Select libraries and verify a known title appears after sync. Confirm user
-permissions before enabling any other access. Automated fulfillment requires
-separate Radarr or Sonarr integrations.
+Use a Docker engine running Linux containers with a recent Compose plugin.
+The supplied integration assumes an existing Jellyfin HTTPS endpoint, an
+[Arcane](https://getarcane.app/docs/get-started/installation) container
+reachable as `arcane:3552` on a Docker network, and a domain managed by
+Cloudflare. Arcane runs separately so it can recover these applications.
+If you use a different DNS provider, adapt the Traefik DNS challenge and
+credential settings before starting it.
 
-Back up the geofront-seerr-config volume to private storage on MAGI while
-Seerr is stopped. It contains the database and credentials. Test restoring
-a copy into a separate volume before upgrades. Avoid deleting volumes
-when recreating containers.
+**Upgrading an existing installation?** Record the current volume and
+network names with `docker volume ls`, `docker network ls` and
+`docker inspect`. Preserve project names, especially Traefik's project-scoped
+ACME volume. Populate all new inputs before pulling the revised files.
+Choosing new volume names starts with empty data. Back up state first.
 
-## Private HTTPS
+## Configure the projects
 
-Keep Arcane's host port on loopback for recovery. Set ARCANE_APP_URL to
-https://arcane.geofront.nervhq.io and ARCANE_TRUSTED_PROXIES to the subnet
-of its dedicated arcane_default network. Recheck it if the network changes.
-Traefik reads routes.yaml without a Docker socket.
-Cloudflare is only used for DNS-01 validation of *.geofront.nervhq.io.
-The wildcard certificate is public in transparency logs. Keep the ACME
-volume private and preserve it across redeployments.
+For a fresh checkout, create private input files without replacing existing ones.
 
-1. Reserve GEOFRONT's Ethernet IPv4 address. Install Tailscale and NextDNS.
-   Limit TCP 443 access to trusted LAN and tailnet clients.
-2. Mirror the MAGI parent rewrite in each private DNS profile. Set
-   geofront.nervhq.io to the Ethernet IP for LAN clients and GEOFRONT's
-   Tailscale IPv4 for remote clients. Verify subdomains inherit the rewrite.
-   Add each application as a Traefik route. No per-app records are needed.
-3. Copy traefik/compose.yaml and routes.yaml into ~/container/traefik.
-   Copy .env.example there as .env with mode 600. Set LAN_IP to the Ethernet
-   address, ACME_EMAIL to the certificate contact, and CF_DNS_API_TOKEN to
-   a Cloudflare token scoped to nervhq.io with Zone Read and DNS Edit.
-4. Start Arcane, Seerr and Gatus first, then run `docker compose up -d` in ~/container/traefik.
-   OrbStack publishes Ethernet 443 and loopback 10443. After checking
-   `tailscale serve status` for existing port use, configure raw TCP once
-   on the Mac with `tailscale serve --bg --tcp=443 tcp://127.0.0.1:10443`.
-   Traefik terminates TLS for both paths. To retire the forward, run
-   `tailscale serve --tcp=443 off` before repurposing the loopback port.
-5. Test https://seerr.geofront.nervhq.io from another LAN device and a
-   remote Tailscale client. A self-connection from GEOFRONT to its own
-   Tailscale IPv4 can hit OrbStack's local listener and reset. Check from a
-   separate peer. Confirm cellular without Tailscale cannot connect.
-   Stop Traefik before removing any application network.
+```sh
+umask 077
+for app in seerr gatus traefik; do
+  test -e "$app/.env" || cp "$app/.env.example" "$app/.env"
+done
+```
 
-Review Renovate changes before deploying. Run the same Compose validation
-as .github/workflows/validate.yml. Fixture values are for validation only.
+Edit each local `.env`. The examples are validation fixtures. Replace all
+example values and keep shared settings identical across projects.
 
-## Deploy from GitHub
+| Input | What to supply |
+| --- | --- |
+| `BASE_DOMAIN` | DNS suffix such as `apps.example.org`, without a scheme or wildcard |
+| `LAN_IP` | Stable private IPv4 address on the Docker host, reachable from Gatus |
+| `ARCANE_NETWORK` | Existing Docker network containing the Arcane service |
+| `SEERR_NETWORK`, `GATUS_NETWORK` | Distinct network names each application creates and Traefik joins |
+| `SEERR_VOLUME`, `GATUS_VOLUME` | Stable, distinct named volumes for settings and history |
+| `MEDIA_URL` | Jellyfin HTTPS origin without a trailing slash |
+| `TZ` | IANA timezone for Seerr, defaulting to UTC |
+| `ACME_EMAIL` | Certificate contact address |
+| `CF_DNS_API_TOKEN` | Cloudflare token limited to DNS Edit and Zone Read on the relevant zone |
 
-Use Arcane Git Sync in Pull mode with the public HTTPS repository and
-branch `main`. Link each existing project by name. Keep automatic sync
-and automatic redeployment off. Arcane itself stays independently managed.
+Point private DNS for `*.<BASE_DOMAIN>` to the proxy. Configure remote clients
+to use a private route or VPN. If using a TCP forwarder, forward port 443 to
+127.0.0.1 port 10443 without terminating TLS. Keep the dashboard and admin
+service restricted to trusted clients. Gatus has no separate login here.
+DNS-01 needs no public web listener. Certificate transparency logs include
+the wildcard name.
 
-| Project | Compose path | Sync files |
-| --- | --- | --- |
-| seerr | seerr/compose.yaml | No |
-| gatus | gatus/compose.yaml | Yes, including config.yaml |
-| traefik | traefik/compose.yaml | Yes, including routes.yaml |
+## Start and verify
 
-Keep Traefik's real .env local and preserve a private copy before syncing.
-Never commit tokens, application data, or certificates. Review changes in
-a pull request and wait for Validate before merging. In Arcane, sync the
-changed project, verify the commit and environment, then deploy it. Recreate
-Traefik if the mounted routes file was replaced. Verify both HTTPS routes.
-To roll back, revert the change in Git and repeat the sync and deployment.
-Database upgrades may also require restoring a compatible volume backup.
+Start Arcane separately. Set its `ARCANE_APP_URL` to the HTTPS address
+for `arcane.<BASE_DOMAIN>` and trust only its proxy network or proxy IP.
+Then run from the repository root on the deployment host.
 
-## Monitoring
+```sh
+docker compose -f seerr/compose.yaml up -d --wait
+docker compose -f gatus/compose.yaml up -d
+docker compose -f traefik/compose.yaml up -d --wait
+```
 
-Copy gatus/compose.yaml and config.yaml into ~/container/gatus. Set LAN_IP in
-its local .env to the same Ethernet address used by Traefik. Start Gatus
-before Traefik so the geofront-gatus network exists. On an existing server,
-redeploy Traefik to join that network and enable its internal ping endpoint.
+Complete Seerr onboarding with Jellyfin. Open all three HTTPS routes and
+check the dashboard after a minute. Gatus probes Arcane, Seerr, Jellyfin
+and Traefik. It checks certificate lifetime on HTTPS requests. Local
+host overrides test the proxy independently of client DNS. An external
+monitor is needed to detect complete host outages.
 
-Open https://status.geofront.nervhq.io or http://127.0.0.1:8088 on the host
-if the proxy is down. Anyone with network access to the dashboard can read
-the checks. No outbound notifications are configured. Every minute Gatus
-checks Traefik ping, Arcane health, Seerr storage and Jellyfin health. HTTPS
-checks also fail within seven days of certificate expiry. The GEOFRONT HTTPS
-checks use the Ethernet IP with the correct hostnames for TLS, so they do
-not test client DNS or Tailscale. A host outage also stops this dashboard.
+Seerr and Traefik have Docker health checks. The pinned Gatus image lacks a
+shell and probe executable, so Traefik probes its `/health` endpoint.
+Inspect `docker compose -f traefik/compose.yaml logs --tail 50` for routing
+errors. Stop Traefik before taking down shared application networks.
 
-SQLite history lives in geofront-gatus-data. After changing checks, sync
-the full project and recreate Gatus to pick up a replaced config file.
+## Validate and update
+
+Use Python 3.9+ with Git and Docker Compose. Run the same command as CI.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install --only-binary=:all: -r requirements.txt
+.venv/bin/python scripts/validate.py
+```
+
+The validator uses each project's own fixture, lints YAML, renders Compose,
+checks repository conventions and companion references, and runs regression
+tests. It does not start services or verify credentials. See [AGENT.md](AGENT.md)
+for the field order and policy. Validate runs for pull requests and pushes
+to main. Repository administrators can require this check before merging.
+
+For optional [Arcane Git Sync](https://getarcane.app/docs/docker/git-sync),
+link each existing project to its own `<project>/compose.yaml` on main in
+Pull mode. Enable Sync Files for Traefik and Gatus. Keep automatic sync and
+redeploy off. Preserve local environment values, pull the approved commit,
+then recreate the changed services so replaced bind mounts are reloaded.
+
+Keep backups of local inputs, Arcane's encryption key and application
+volumes outside the checkout. Stop SQLite writers when copying their data.
+Test restores on isolated volumes. To roll back, revert the Git change
+and redeploy with the matching inputs. Database migrations may require
+restoring a compatible backup. Never remove volumes during routine updates.
