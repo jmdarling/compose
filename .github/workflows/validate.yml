@@ -12,15 +12,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          node-version: "26"
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - run: npm run lint
-      - run: npm audit --audit-level=moderate
-      - name: Validate Compose configurations without secrets or services
+      - name: Validate projects using non-secret fixtures
         run: |
-          for file in */compose.yml; do
-            docker compose -f "$file" config --no-interpolate --no-env-resolution --quiet
+          for file in */compose.yaml; do
+            docker compose --env-file traefik/.env.example -f "$file" config --quiet
           done

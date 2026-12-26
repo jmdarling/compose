@@ -1,0 +1,32 @@
+services:
+  traefik:
+    image: traefik:v3.8.3
+    restart: unless-stopped
+    command:
+      - --entrypoints.private.address=:8443
+      - --providers.file.filename=/etc/traefik/routes.yaml
+      - --certificatesresolvers.dns.acme.email=${ACME_EMAIL:?Set ACME_EMAIL}
+      - --certificatesresolvers.dns.acme.storage=/acme/acme.json
+      - --certificatesresolvers.dns.acme.dnschallenge.provider=cloudflare
+      - --certificatesresolvers.dns.acme.dnschallenge.resolvers=1.1.1.1:53,1.0.0.1:53
+    environment:
+      CF_DNS_API_TOKEN: ${CF_DNS_API_TOKEN:?Set a scoped Cloudflare DNS token}
+    ports:
+      - "${LAN_IP:?Set the reserved LAN IPv4 address}:443:8443"
+      - "127.0.0.1:10443:8443"
+    volumes:
+      - ./routes.yaml:/etc/traefik/routes.yaml:ro
+      - acme:/acme
+    networks: [seerr, arcane]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+networks:
+  arcane:
+    external: true
+    name: arcane_default
+  seerr:
+    external: true
+    name: geofront-seerr
+volumes:
+  acme:
