@@ -7,7 +7,9 @@ services:
       - no-new-privileges:true
     cap_drop: [ALL]
     environment:
+      APP_GROUP: ${APP_GROUP:-Services}
       BASE_DOMAIN: ${BASE_DOMAIN:?Set the private DNS suffix}
+      MEDIA_GROUP: ${MEDIA_GROUP:-Media}
       MEDIA_URL: ${MEDIA_URL:?Set the Jellyfin HTTPS origin}
     # Probe the reverse proxy through its LAN address, preserving TLS hostnames.
     extra_hosts:
