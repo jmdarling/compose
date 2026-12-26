@@ -1,22 +1,22 @@
 ui:
-  title: GEOFRONT · Service health
-  header: GEOFRONT
+  title: Services · Service health
+  header: Services
 storage:
   type: sqlite
   path: /data/gatus.db
   maximum-number-of-results: 1440
 endpoints:
   - name: Arcane
-    group: GEOFRONT
-    url: https://arcane.geofront.nervhq.io/api/health
+    group: Services
+    url: https://arcane.${BASE_DOMAIN}/api/health
     interval: 1m
     conditions:
       - "[STATUS] == 200"
       - "[BODY].status == UP"
       - "[CERTIFICATE_EXPIRATION] > 168h"
   - name: Seerr
-    group: GEOFRONT
-    url: https://seerr.geofront.nervhq.io/api/v1/status/appdata
+    group: Services
+    url: https://seerr.${BASE_DOMAIN}/api/v1/status/appdata
     interval: 1m
     conditions:
       - "[STATUS] == 200"
@@ -24,15 +24,15 @@ endpoints:
       - "[BODY].appDataPermissions == true"
       - "[CERTIFICATE_EXPIRATION] > 168h"
   - name: Jellyfin
-    group: MAGI
-    url: https://jellyfin.magi.nervhq.io/health
+    group: Media
+    url: ${MEDIA_URL}/health
     interval: 1m
     conditions:
       - "[STATUS] == 200"
       - "[BODY] == Healthy"
       - "[CERTIFICATE_EXPIRATION] > 168h"
   - name: Traefik
-    group: GEOFRONT
+    group: Services
     url: http://traefik:8082/ping
     interval: 1m
     conditions:

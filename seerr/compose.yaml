@@ -4,7 +4,7 @@ services:
     init: true
     restart: unless-stopped
     environment:
-      TZ: America/Chicago
+      TZ: ${TZ:-Etc/UTC}
     ports:
       - "127.0.0.1:5055:5055"
     volumes:
@@ -15,9 +15,9 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
-volumes:
-  config:
-    name: geofront-seerr-config
 networks:
   default:
-    name: geofront-seerr
+    name: ${SEERR_NETWORK:?Set the shared network name}
+volumes:
+  config:
+    name: ${SEERR_VOLUME:?Set the settings volume name}

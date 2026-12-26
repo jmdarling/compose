@@ -3,17 +3,20 @@ on:
   pull_request: {}
   push:
     branches: [main]
+  workflow_dispatch: {}
 permissions:
   contents: read
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Validate projects using non-secret fixtures
+      - name: Install pinned validation tools
         run: |
-          for file in */compose.yaml; do
-            docker compose --env-file traefik/.env.example -f "$file" config --quiet
-          done
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --only-binary=:all: -r requirements.txt
+      - name: Validate configuration and test policy
+        run: .venv/bin/python scripts/validate.py
