@@ -105,6 +105,23 @@ shell and probe executable, so Traefik probes its `/health` endpoint.
 Inspect `docker compose -f traefik/compose.yaml logs --tail 50` for routing
 errors. Stop Traefik before taking down shared application networks.
 
+## Optional backup monitoring
+
+Gatus loads only `/config/config.yaml` by default. Deploy [backups.yaml](gatus/backups.yaml)
+alongside it even if monitoring is disabled. To enable the Backups group, set
+`GATUS_CONFIG_PATH=/config` and replace `BACKUP_TOKEN` in Gatus's local environment
+with a unique random hex token. Never use the validation fixture token. Recreate
+Gatus after updating its environment. An empty token prevents directory mode from starting.
+
+Supply a separate reporter that checks the latest verified local and NAS backups
+every five minutes. Send an authenticated POST for each result to
+`http://127.0.0.1:8088/api/v1/endpoints/{key}/external?success=true` with
+`Authorization: Bearer <token>` and keys `backups_local` and `backups_nas`.
+Use `success=false` for missing, invalid or overdue records. Avoid putting
+credentials in URLs or error messages. Gatus checks for missing reports every
+15 minutes. The heartbeat tracks reporter availability independently of the
+backup schedule. This configuration sends no notifications.
+
 ## Validate and update
 
 Use Python 3.12 with Git and Docker Compose. CI reads `.python-version`.

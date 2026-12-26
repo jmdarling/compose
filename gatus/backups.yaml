@@ -1,0 +1,11 @@
+external-endpoints:
+  - name: Local
+    group: Backups
+    token: ${BACKUP_TOKEN}
+    heartbeat:
+      interval: 15m
+  - name: NAS
+    group: Backups
+    token: ${BACKUP_TOKEN}
+    heartbeat:
+      interval: 15m
