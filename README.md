@@ -9,7 +9,7 @@ a non-secret example environment. No particular host OS or Git service is requir
 | --- | --- | --- | --- |
 | [Seerr](seerr/) | Media requests | `seerr.<BASE_DOMAIN>` | http://127.0.0.1:5055 |
 | [Gatus](gatus/) | Service health and certificate checks | `status.<BASE_DOMAIN>` | http://127.0.0.1:8088 |
-| [Traefik](traefik/) | HTTPS routing and certificate renewal | All routes | TLS on 127.0.0.1 port 10443 |
+| [Traefik](traefik/) | HTTPS routing and certificate renewal | All routes | Depends on HTTPS binding below |
 
 ## Before deploying
 
@@ -44,7 +44,8 @@ example values and keep shared settings identical across projects.
 | Input | What to supply |
 | --- | --- |
 | `BASE_DOMAIN` | DNS suffix such as `apps.example.org`, without a scheme or wildcard |
-| `LAN_IP` | Stable private IPv4 address on the Docker host, reachable from Gatus |
+| `LAN_IP` | Gatus only. Private LAN address serving HTTPS on port 443 |
+| `HTTPS_BIND_IP`, `HTTPS_PORT` | Traefik only. Choose one binding below |
 | `ARCANE_NETWORK` | Existing Docker network containing the Arcane service |
 | `SEERR_NETWORK`, `GATUS_NETWORK` | Distinct network names each application creates and Traefik joins |
 | `SEERR_VOLUME`, `GATUS_VOLUME` | Stable, distinct named volumes for settings and history |
@@ -54,9 +55,29 @@ example values and keep shared settings identical across projects.
 | `ACME_EMAIL` | Certificate contact address |
 | `CF_DNS_API_TOKEN` | Cloudflare token limited to DNS Edit and Zone Read on the relevant zone |
 
-Point private DNS for `*.<BASE_DOMAIN>` to the proxy. Configure remote clients
-to use a private route or VPN. If using a TCP forwarder, forward port 443 to
-127.0.0.1 port 10443 without terminating TLS. Keep the dashboard and admin
+### Choose one HTTPS listener
+
+**Migration required.** Replace `LAN_IP` in Traefik's environment with both
+settings below before deploying. Keep Gatus's `LAN_IP` unchanged. The previous
+dual publication is removed. Stop competing listeners before switching modes.
+
+- **Host TCP proxy** (example settings). Use `HTTPS_BIND_IP=127.0.0.1` and
+  `HTTPS_PORT=10443`. Configure a supervised host proxy to pass raw TCP from
+  private clients on port 443 to `127.0.0.1:10443`. Restrict source and destination
+  addresses, reject other connections and leave TLS termination to Traefik.
+  The host proxy must be installed separately.
+- **Direct LAN**. Set `HTTPS_BIND_IP` to the reserved LAN IPv4 address and
+  `HTTPS_PORT=443`. Remote clients need a private route to that address.
+  This mode has no separate loopback listener.
+
+Never use a wildcard or public address. CI renders synthetic settings only.
+Inspect the deployed bindings with `docker compose -f traefik/compose.yaml port traefik 8443`.
+Verify HTTPS from LAN and remote clients and check that unintended interfaces
+cannot reach the apps. Repeat after a reboot. To roll back, stop the new
+listener and restore the previous Compose file, environment and forwarding rules.
+
+Point private DNS for `*.<BASE_DOMAIN>` to the appropriate private address
+for each network. Keep the dashboard and admin
 service restricted to trusted clients. Gatus has no separate login here.
 DNS-01 needs no public web listener. Certificate transparency logs include
 the wildcard name.

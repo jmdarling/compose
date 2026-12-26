@@ -54,6 +54,21 @@ class PolicyTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "bind only"):
                 p.resources("app", {"services": {"app": {"volumes": [mount]}}}, {"app/bad"}, set())
 
+    def test_https_bindings(self):
+        def validate(*ports):
+            model = {"services": {"traefik": {"ports": list(ports)}}}
+            p.resources("traefik", model, set(), set())
+
+        local = dict(host_ip="127.0.0.1", published="10443", target=8443, protocol="tcp")
+        direct = dict(local, host_ip="192.0.2.1", published="443")
+        validate(local)
+        validate(direct)
+        for ports in [(), (direct, local), (dict(local, host_ip="0.0.0.0"),),
+                      (dict(local, published="443"),), (dict(local, target=8082),),
+                      (dict(local, protocol="udp"),)]:
+            with self.subTest(ports=ports), self.assertRaisesRegex(ValueError, "HTTPS binding"):
+                validate(*ports)
+
     def test_public_port(self):
         with self.assertRaisesRegex(ValueError, "loopback"):
             p.resources("app", {"services": {"app": {"ports": [{"host_ip": "0.0.0.0"}]}}}, set(), set())

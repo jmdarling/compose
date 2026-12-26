@@ -20,8 +20,10 @@ services:
       CF_DNS_API_TOKEN: ${CF_DNS_API_TOKEN:?Set a scoped Cloudflare DNS token}
     networks: [arcane, gatus, seerr]
     ports:
-      - "${LAN_IP:?Set the reserved LAN IPv4 address}:443:8443"
-      - "127.0.0.1:10443:8443"
+      - target: 8443
+        published: "${HTTPS_PORT:?Set the host HTTPS port}"
+        host_ip: "${HTTPS_BIND_IP:?Set a private or loopback address}"
+        protocol: tcp
     volumes:
       - ./routes.yaml:/etc/traefik/routes.yaml:ro
       - acme:/acme

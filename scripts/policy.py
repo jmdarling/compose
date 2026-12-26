@@ -93,6 +93,14 @@ def service(project, name, s):
 
 def resources(project, model, files, ports):
     for name, s in model["services"].items():
+        if project == name == "traefik":
+            bindings = s.get("ports", [])
+            require(len(bindings) == 1, "Traefik requires exactly one HTTPS binding")
+            binding = bindings[0]
+            pair = binding.get("host_ip"), binding.get("published")
+            require(pair in {("127.0.0.1", "10443"), ("192.0.2.1", "443")}
+                    and binding.get("target") == 8443 and binding.get("protocol") == "tcp",
+                    "invalid HTTPS binding in validation fixture")
         for p in s.get("ports", []):
             addr = p.get("host_ip")
             require(addr in ("127.0.0.1", "::1") or

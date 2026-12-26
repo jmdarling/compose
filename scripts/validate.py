@@ -54,6 +54,14 @@ def validate_project(f, files, docs, ports):
     env = {k: os.environ[k] for k in ("HOME", "PATH", "DOCKER_CONFIG") if k in os.environ}
     model = json.loads(subprocess.check_output(cmd, env=env))
     p.resources(project, model, files, ports)
+    if project == "traefik":
+        for addr, port in (("192.0.2.1", "443"), ("127.0.0.1", "10443")):
+            render_env = dict(env, HTTPS_BIND_IP=addr, HTTPS_PORT=port)
+            variant = json.loads(subprocess.check_output(cmd, env=render_env))
+            p.resources(project, variant, files, set())
+            binding = variant["services"]["traefik"]["ports"][0]
+            p.require((binding["host_ip"], binding["published"]) == (addr, port),
+                      "Traefik must honor both HTTPS settings")
     return values
 
 
