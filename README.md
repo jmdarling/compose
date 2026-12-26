@@ -1,31 +1,78 @@
-# compose
+# GEOFRONT
 
-This repository contains the Docker Compose configurations for various services.
+GEOFRONT runs Seerr on OrbStack. MAGI hosts Jellyfin for now and stores media.
+Seerr talks to Jellyfin over HTTPS and needs no NAS mount. Arcane is managed
+separately at ~/container/arcane so it can recover the other projects.
 
-## Services
+## First launch
 
-- **atuin**: [Docker Compose configuration for atuin](./atuin/compose.yml).
-- **cloudflared**: [Docker Compose configuration for cloudflared](./cloudflared/compose.yml).
-- **dashy**: [Docker Compose configuration for dashy](./dashy/compose.yml).
-- **flame**: [Docker Compose configuration for flame](./flame/compose.yml).
-- **glance**: [Docker Compose configuration for glance](./glance/compose.yml).
-- **homarr**: [Docker Compose configuration for homarr](./homarr/compose.yml).
-- **home-assistant**: [Docker Compose configuration for home-assistant](./home-assistant/compose.yml).
-- **homepage**: [Docker Compose configuration for homepage](./homepage/compose.yml).
-- **isponsorblocktv**: [Docker Compose configuration for isponsorblocktv](./isponsorblocktv/compose.yml).
-- **jellyseerr**: [Docker Compose configuration for jellyseerr](./jellyseerr/compose.yml).
-- **linkwarden**: [Docker Compose configuration for linkwarden](./linkwarden/compose.yml).
-- **manyfold**: [Docker Compose configuration for manyfold](./manyfold/compose.yml).
-- **n8n**: [Docker Compose configuration for n8n](./n8n/compose.yml).
-- **ntfy**: [Docker Compose configuration for ntfy](./ntfy/compose.yml).
-- **open-web-ui**: [Docker Compose configuration for open-web-ui](./open-web-ui/compose.yml).
-- **overseer**: [Docker Compose configuration for overseer](./overseer/compose.yml).
-- **portainer**: [Docker Compose configuration for portainer](./portainer/compose.yml).
-- **romm**: [Docker Compose configuration for romm](./romm/compose.yml).
-- **searxng**: [Docker Compose configuration for searxng](./searxng/compose.yml).
-- **signal-api**: [Docker Compose configuration for signal-api](./signal-api/compose.yml).
-- **tailscale**: [Docker Compose configuration for tailscale](./tailscale/compose.yml).
-- **tinyauth**: [Docker Compose configuration for tinyauth](./tinyauth/compose.yml).
-- **traefik**: [Docker Compose configuration for traefik](./traefik/compose.yml).
-- **uptime-kuma**: [Docker Compose configuration for uptime-kuma](./uptime-kuma/compose.yml).
-- **watchtower**: [Docker Compose configuration for watchtower](./watchtower/compose.yml).
+Copy seerr/compose.yaml to ~/container/seerr/compose.yaml and run
+`docker compose up -d --wait` from ~/container/seerr. Use this one working
+copy in Arcane. Don't deploy another copy against the same SQLite volume.
+Link the existing projects as described below once the services are running.
+
+Open http://localhost:5055 on GEOFRONT. Select Jellyfin, enable SSL, set
+the hostname to jellyfin.magi.nervhq.io and port to 443, and leave the base
+path empty. Use the intended administrator account for initial setup.
+Select libraries and verify a known title appears after sync. Confirm user
+permissions before enabling any other access. Automated fulfillment requires
+separate Radarr or Sonarr integrations.
+
+Back up the geofront-seerr-config volume to private storage on MAGI while
+Seerr is stopped. It contains the database and credentials. Test restoring
+a copy into a separate volume before upgrades. Avoid deleting volumes
+when recreating containers.
+
+## Private HTTPS
+
+Keep Arcane's host port on loopback for recovery. Set ARCANE_APP_URL to
+https://arcane.geofront.nervhq.io and ARCANE_TRUSTED_PROXIES to the subnet
+of its dedicated arcane_default network. Recheck it if the network changes.
+Traefik reads routes.yaml without a Docker socket.
+Cloudflare is only used for DNS-01 validation of *.geofront.nervhq.io.
+The wildcard certificate is public in transparency logs. Keep the ACME
+volume private and preserve it across redeployments.
+
+1. Reserve GEOFRONT's Ethernet IPv4 address. Install Tailscale and NextDNS.
+   Limit TCP 443 access to trusted LAN and tailnet clients.
+2. Mirror the MAGI parent rewrite in each private DNS profile. Set
+   geofront.nervhq.io to the Ethernet IP for LAN clients and GEOFRONT's
+   Tailscale IPv4 for remote clients. Verify subdomains inherit the rewrite.
+   Add each application as a Traefik route. No per-app records are needed.
+3. Copy traefik/compose.yaml and routes.yaml into ~/container/traefik.
+   Copy .env.example there as .env with mode 600. Set LAN_IP to the Ethernet
+   address, ACME_EMAIL to the certificate contact, and CF_DNS_API_TOKEN to
+   a Cloudflare token scoped to nervhq.io with Zone Read and DNS Edit.
+4. Start Arcane and Seerr first, then run `docker compose up -d` in ~/container/traefik.
+   OrbStack publishes Ethernet 443 and loopback 10443. After checking
+   `tailscale serve status` for existing port use, configure raw TCP once
+   on the Mac with `tailscale serve --bg --tcp=443 tcp://127.0.0.1:10443`.
+   Traefik terminates TLS for both paths. To retire the forward, run
+   `tailscale serve --tcp=443 off` before repurposing the loopback port.
+5. Test https://seerr.geofront.nervhq.io from another LAN device and a
+   remote Tailscale client. A self-connection from GEOFRONT to its own
+   Tailscale IPv4 can hit OrbStack's local listener and reset. Check from a
+   separate peer. Confirm cellular without Tailscale cannot connect.
+   Stop Traefik before removing either application's network.
+
+Review Renovate changes before deploying. Run the same Compose validation
+as .github/workflows/validate.yml. Fixture values are for validation only.
+
+## Deploy from GitHub
+
+Use Arcane Git Sync in Pull mode with the public HTTPS repository and
+branch `main`. Link each existing project by name. Keep automatic sync
+and automatic redeployment off. Arcane itself stays independently managed.
+
+| Project | Compose path | Sync files |
+| --- | --- | --- |
+| seerr | seerr/compose.yaml | No |
+| traefik | traefik/compose.yaml | Yes, including routes.yaml |
+
+Keep Traefik's real .env local and preserve a private copy before syncing.
+Never commit tokens, application data, or certificates. Review changes in
+a pull request and wait for Validate before merging. In Arcane, sync the
+changed project, verify the commit and environment, then deploy it. Recreate
+Traefik if the mounted routes file was replaced. Verify both HTTPS routes.
+To roll back, revert the change in Git and repeat the sync and deployment.
+Database upgrades may also require restoring a compatible volume backup.

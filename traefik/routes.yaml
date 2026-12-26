@@ -1,0 +1,27 @@
+http:
+  routers:
+    arcane:
+      entryPoints: [private]
+      rule: Host(`arcane.geofront.nervhq.io`)
+      service: arcane
+      tls:
+        certResolver: dns
+        domains:
+          - main: "*.geofront.nervhq.io"
+    seerr:
+      entryPoints: [private]
+      rule: Host(`seerr.geofront.nervhq.io`)
+      service: seerr
+      tls:
+        certResolver: dns
+        domains:
+          - main: "*.geofront.nervhq.io"
+  services:
+    arcane:
+      loadBalancer:
+        servers:
+          - url: http://arcane:3552
+    seerr:
+      loadBalancer:
+        servers:
+          - url: http://seerr:5055

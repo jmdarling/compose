@@ -1,24 +1,8 @@
-# Node
-node_modules/
-npm-debug.log
-yarn-error.log
-
-# Docker
-docker-compose.override.yml
-docker-compose.override.yaml
-.dockerignore
-
-# macOS
 .DS_Store
-.AppleDouble
-.LSOverride
-
-# Linux
-*~
-
-# Windows
-Thumbs.db
-ehthumbs.db
-Desktop.ini
-$RECYCLE.BIN/
-*.lnk
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+acme.json
+secrets/
