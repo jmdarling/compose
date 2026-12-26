@@ -7,7 +7,7 @@ storage:
   maximum-number-of-results: 1440
 endpoints:
   - name: Arcane
-    group: Services
+    group: ${APP_GROUP}
     url: https://arcane.${BASE_DOMAIN}/api/health
     interval: 1m
     conditions:
@@ -15,7 +15,7 @@ endpoints:
       - "[BODY].status == UP"
       - "[CERTIFICATE_EXPIRATION] > 168h"
   - name: Seerr
-    group: Services
+    group: ${APP_GROUP}
     url: https://seerr.${BASE_DOMAIN}/api/v1/status/appdata
     interval: 1m
     conditions:
@@ -24,7 +24,7 @@ endpoints:
       - "[BODY].appDataPermissions == true"
       - "[CERTIFICATE_EXPIRATION] > 168h"
   - name: Jellyfin
-    group: Media
+    group: ${MEDIA_GROUP}
     url: ${MEDIA_URL}/health
     interval: 1m
     conditions:
@@ -32,7 +32,7 @@ endpoints:
       - "[BODY] == Healthy"
       - "[CERTIFICATE_EXPIRATION] > 168h"
   - name: Traefik
-    group: Services
+    group: ${APP_GROUP}
     url: http://traefik:8082/ping
     interval: 1m
     conditions:
